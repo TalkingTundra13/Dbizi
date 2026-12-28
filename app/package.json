@@ -1,0 +1,25 @@
+{
+  "name": "bicis-san-sebastian",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "sync": "vite build && cap sync"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@fontsource-variable/grandstander": "^6.0.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,2 +1,10 @@
-raw/
+node_modules/
+dist/
+build/
+.gradle/
+local.properties
+*.keystore
+*.jks
 __pycache__/
+raw/
+.DS_Store

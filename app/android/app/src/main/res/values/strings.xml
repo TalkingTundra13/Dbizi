@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Bicis San Sebastián</string>
+    <string name="title_activity_main">Bicis San Sebastián</string>
+    <string name="package_name">com.bicis3d.sansebastian</string>
+    <string name="custom_url_scheme">com.bicis3d.sansebastian</string>
+</resources>

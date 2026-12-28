@@ -1,12 +1,66 @@
-# Dbizi: bicis de Donostia en 3D
+# Bicis San Sebastián en 3D
 
-App no oficial con las 70 estaciones dBizi en vivo.
+Mapa 3D con estilo de dibujo de las bicis públicas de San Sebastián, en directo. **Ya disponible para Android. iOS, próximamente.**
 
-Web: https://talkingtundra13.github.io/Dbizi/
+**App no oficial.** No está hecha ni avalada por dBizi ni por PBSC. No inicia sesión ni desbloquea bicis: para eso, usa la [app oficial](https://www.dbizi.eus).
 
-- `index.html`, `app.js`, `mundo.js` y los JSON: la web. En local: `python3 -m http.server`.
-- `datos/`: 1 descarga el mapa (en `raw/`), 2 genera los JSON, 3 une todo en un HTML. El paso 2 necesita `raw/estaciones.json` (station_information del GBFS de PBSC).
+<p>
+<img src="fotos/1-mapa.jpg" width="190" alt="Mapa de San Sebastián con las estaciones y sus bicis">
+<img src="fotos/2-coger-bici.jpg" width="190" alt="Una persona se lleva una bici de la estación Tabakalera">
+<img src="fotos/3-noche.jpg" width="190" alt="El Centro de noche, con ventanas encendidas y luces de Navidad">
+<img src="fotos/4-tormenta.jpg" width="190" alt="La ciudad bajo una tormenta, en modo oscuro">
+<img src="fotos/5-lasarte.jpg" width="190" alt="Errekalde y, en oscuro, Lasarte-Oria">
+</p>
 
-Datos en vivo: CityBikes (`/v2/networks/dbizi`, cada 60 s) y GBFS oficial de PBSC (cada 20 s, separa mecánicas y eléctricas).
-Desbloqueo: no hay API pública. Haría falta un acuerdo con dBizi/PBSC; hoy se envía a la app oficial.
-Mapa © colaboradores de OpenStreetMap (ODbL), Overture Maps, Terrain Tiles.
+## Tráiler
+
+[<img src="fotos/trailer.jpg" width="260" alt="Ver el tráiler: San Sebastián en 3D">](trailer.mp4)
+
+Un minuto, con música original. Tiene destellos breves en los cambios de tiempo.
+
+## Descargar
+
+| Sistema | Archivo | Cómo se instala |
+|---|---|---|
+| Android 8 o superior | [BicisSanSebastian.apk](descargas/BicisSanSebastian.apk) | Ábrelo en el móvil y permite instalar apps de origen desconocido |
+| iPhone | Próximamente | |
+
+## Qué hace
+
+- **Las 70 estaciones en directo**, con bicis normales, eléctricas y huecos.
+- **Animaciones** cuando alguien coge o devuelve una bici de verdad. Los datos solo dicen cuántas bicis hay: la persona, el hueco y la ruta son inventados.
+- **Empieza donde estás**, con un círculo de 100 metros y la estación más cercana con bicis, si das permiso de ubicación.
+- **El tiempo real de la ciudad:** lluvia, tormenta, nieve y niebla, y se hace de noche a su hora.
+- **La época del año:** árboles según la estación, luces en Navidad y fuegos artificiales en Semana Grande y Nochevieja.
+- **Modo oscuro**, buscador de estaciones y lista de últimos movimientos.
+- **Lasarte-Oria** sale en oscuro, como «Próximamente».
+
+## Gestos
+
+Un dedo mueve el mapa. Dos dedos acercan y giran, y si los subes o bajas a la vez lo inclinan. Un doble toque acerca.
+
+## Carpetas
+
+- `index.html` y `app.js`: la web ya compilada.
+- `app/`: el código. El mapa usa [three.js](https://threejs.org) y los proyectos de Android e iOS, [Capacitor](https://capacitorjs.com).
+- `datos/`: los programas que convierten los mapas abiertos en `app/src/city.json` y `app/src/world.json`.
+- `descargas/` y `fotos/`.
+
+## Compilar
+
+```sh
+cd app
+npm install
+npm run dev      # verla en el navegador
+npm run build    # compilar la web en dist/
+npx cap copy     # llevarla a Android e iOS
+cd android && ./gradlew assembleRelease
+```
+
+## Datos
+
+- Bicis: GBFS público del servicio de San Sebastián.
+- Mapa: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), licencia ODbL.
+- Relieve: Terrain Tiles.
+- Tiempo: [Open-Meteo](https://open-meteo.com).
+- Letra: Grandstander, licencia OFL.
