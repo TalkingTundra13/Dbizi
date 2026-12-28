@@ -40,7 +40,9 @@ Un minuto, con música original. Tiene destellos breves en los cambios de tiempo
 - **En el ordenador**, la lista siempre a la vista, filtros por tipo de bici y atajos: `/` busca, `Intro` abre la primera y `Esc` vuelve.
 - **Modo de bajos recursos** para móviles sencillos: el botón de la batería.
 - **Bicis azules y verdes**: las azules son normales y las verdes, eléctricas.
-- **Modo oscuro**, buscador de estaciones y lista de últimos movimientos.
+- **Los controles se encogen** mientras mueves el mapa con el dedo, para que se vea mejor.
+- **Tres modos**: claro, oscuro morado y negro puro. Se cambian con el botón de la luna.
+- **Buscador** de estaciones y lista de últimos movimientos.
 - **Lasarte-Oria** sale en oscuro, como «Próximamente».
 
 ## Gestos

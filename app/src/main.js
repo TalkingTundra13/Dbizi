@@ -159,15 +159,24 @@ function boot() {
     if (embed && !sel) h += MENU;
     if (h !== dockKey) { dockKey = h; $('#dock').innerHTML = h; shift = sel ? .13 : .06; lens(); }
   }
-  $('#dock').onclick = e => { const go = e.target.closest('[data-tab]')?.dataset.tab; if (go) return go === 'desbloquear' ? host?.unlock() : host?.tab(go); const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'x') { home(); unlayer(); } if (a === 'near') { const st = byId.get(e.target.closest('[data-id]').dataset.id); if (st) select(st); } if (a === 'unlock') unlock(); if (a === 'info' && sel) host?.tap(sel.d.lat, sel.d.lon); if (a === 'see' && queue[0]) { if (!sel) ret = pose(); pump(queue[0]); } };
+  $('#dock').onclick = e => { const go = e.target.closest('[data-tab]')?.dataset.tab; if (go) return go === 'desbloquear' ? host?.unlock() : go === 'info' ? openInfo() : host?.tab(go); const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'x') { home(); unlayer(); } if (a === 'near') { const st = byId.get(e.target.closest('[data-id]').dataset.id); if (st) select(st); } if (a === 'unlock') unlock(); if (a === 'info' && sel) host?.tap(sel.d.lat, sel.d.lon); if (a === 'see' && queue[0]) { if (!sel) ret = pose(); pump(queue[0]); } };
+  // información del mapa: explica los pines, las bicis y los botones que de verdad se ven
+  const PINS = [[7, 'Hay bicis de sobra', 'El número dice cuántas hay ahora'], [2, 'Quedan pocas', 'Entre una y tres'], [0, 'No quedan bicis', 'Pero puedes devolver la tuya']];
+  let noche = false; function openInfo() {
+    const svg = id => $(id + ' svg').outerHTML, line = (a, b, c) => `<div class="ln">${a}<p><b>${b}</b>${c ? `<small>${c}</small>` : ''}</p></div>`;
+    $('#info').innerHTML = `<div class="ih"><h2>Información</h2><button data-i="x" aria-label="Cerrar">${ic('<path d="m6 6 12 12M18 6 6 18"/>')}</button></div><div class="is"><div class="card"><h3>Las estaciones</h3>${PINS.map(([n, b, c]) => line(`<i class="pn" style="--c:${col(n)}"><s>${n}</s></i>`, b, c)).join('')}${line('<i class="pt"></i>', 'Punto pequeño', 'Hay otra estación muy cerca: acércate para verla')}</div><div class="card"><h3>Las bicis</h3><div class="nums"><div style="--c:#a8d0fa">Azul<br>Normal</div><div style="--c:#9deb9f">Verde<br>Eléctrica</div><div style="--c:#e3dcff">Hueco<br>Libre</div></div></div><div class="card"><h3>Los botones</h3>${[['#bList', 'Buscar una estación'], ['#bHome', 'Ver toda la ciudad'], ['#bMe', 'Ir a donde estás'], ['#bFollow', 'Seguir los movimientos en directo'], ['#bDark', 'Claro, oscuro o negro puro'], ['#bLow', 'Bajos recursos, si va lento']].map(([i, t]) => line(`<i class="bt">${svg(i)}</i>`, t)).join('')}</div><div class="card"><h3>Moverte por el mapa</h3><p class="tx">Un dedo lo mueve. Dos dedos acercan y giran, y si los subes o bajas a la vez lo inclinan. Un doble toque acerca. Los controles se encogen mientras lo mueves.</p></div>${embed ? '<button class="btn" data-i="of">Ayuda oficial del servicio</button>' : ''}</div>`;
+    $('#info').hidden = false; host?.night?.(false); $('#dock').style.visibility = 'hidden';
+  }
+  $('#info').onclick = e => { const a = e.target.closest('[data-i]')?.dataset.i; if (!a) return; $('#info').hidden = true; host?.night?.(noche); $('#dock').style.visibility = ''; if (a === 'of') host?.tab('info'); };
   let noteT; const note = txt => { const n = $('#note'); n.textContent = txt; n.hidden = false; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; clearTimeout(noteT); noteT = setTimeout(() => n.hidden = true, 2600); };
   $('#city').onclick = () => note('Próximamente para más ciudades');
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { } };
-  function setDark(on, save) { document.documentElement.classList.toggle('dark', on); $('#bDark').setAttribute('aria-pressed', on); $('meta[name=theme-color]').content = on ? '#17113a' : '#7fe3f0'; if (save) store('oscuro', on ? '1' : '0'); host?.dark?.(on); }
-  const pref = matchMedia('(prefers-color-scheme:dark)'), saved = store('oscuro'); setDark(saved ? saved === '1' : (host?.systemDark ? !!host.systemDark() : pref.matches));
+  // modo: 0 claro, 1 oscuro morado (el normal), 2 negro puro
+  let mode = 0; function setDark(m, save) { mode = +m; const on = mode > 0, c = document.documentElement.classList; c.toggle('dark', on); c.toggle('negro', mode === 2); $('#bDark').setAttribute('aria-pressed', on); $('#bDark').setAttribute('aria-label', ['Modo claro. Pulsa para el oscuro', 'Modo oscuro morado. Pulsa para negro puro', 'Modo negro puro. Pulsa para el claro'][mode]); $('meta[name=theme-color]').content = ['#7fe3f0', '#17113a', '#000000'][mode]; if (save) store('oscuro', mode); if (host?.modo) host.modo(mode); else host?.dark?.(on); }
+  const pref = matchMedia('(prefers-color-scheme:dark)'), saved = store('oscuro'); setDark(saved ? +saved : (host?.systemDark ? !!host.systemDark() : pref.matches));
   pref.addEventListener('change', e => { if (!store('oscuro')) setDark(e.matches); });
   $('#bLow').setAttribute('aria-pressed', LOW); $('#bLow').onclick = () => { note(LOW ? 'Volviendo al modo completo…' : 'Activando bajos recursos…'); setTimeout(() => setLow(!LOW), 700); };
-  $('#bDark').onclick = () => setDark(!document.documentElement.classList.contains('dark'), true);
+  $('#bDark').onclick = () => { setDark((mode + 1) % 3, true); note(['Modo claro', 'Modo oscuro', 'Negro puro'][mode]); };
   let tab = 's';
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function drawList() {
@@ -227,7 +236,7 @@ function boot() {
 
   // --- bucle
   const v = new THREE.Vector3(), project = p => { v.copy(p).project(cam); return v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15 ? [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H] : null; };
-  const tm = new THREE.Timer();
+  const tm = new THREE.Timer(), seenCam = new THREE.Vector3(); let moving = 0, wasMov = false;
   function marks(dist) {
     const full = [], hit = (x, y, w, h, l) => l.some(r => Math.abs(r[0] - x) < (r[2] + w) / 2 && Math.abs(r[1] - y) < (r[3] + h) / 2);
     const pr = [...list].sort((a, b) => (b === sel) - (a === sel) || b.d.total - a.d.total);
@@ -251,6 +260,10 @@ function boot() {
       glide(dt); ctl.update(); keepIn(); const gy = surface(cam.position.x, cam.position.z) + 6; if (cam.position.y < gy) cam.position.y = gy;
       if (!follow && frame % 5 === 0) { const ty = surface(ctl.target.x, ctl.target.z), k = (ty - ctl.target.y) * .1; if (ctl.target.distanceTo(cam.position) < 1500 && !sel) { ctl.target.y += k; cam.position.y += k; } }
     }
+    // mientras mueves el mapa con el dedo, los controles se encogen para dejarlo ver
+    const now2 = performance.now(), step2 = Math.hypot(cam.position.x - seenCam.x, cam.position.y - seenCam.y, cam.position.z - seenCam.z); seenCam.copy(cam.position);
+    if (!fly && !follow && !wide && now2 - lastTouch < 1500 && step2 > cam.position.distanceTo(ctl.target) * .0015) moving = now2 + 550;
+    const mov = now2 < moving && !fly; if (mov !== wasMov) { wasMov = mov; document.documentElement.classList.toggle('mov', mov); }
     const dist = cam.position.distanceTo(ctl.target); cam.near = Math.max(1, dist * .06); cam.far = world.tick(dist) * 1.3; cam.updateProjectionMatrix();
     if (!fly && !playing && frame % 30 === 0 && dist < 380) { let b = null, m = 130; for (const s of list) { const d = Math.hypot(s.x - ctl.target.x, s.z - ctl.target.z); if (d < m) { m = d; b = s; } } if (b && b !== active) show(b); }
     const want = active && cam.position.distanceTo(rack.root.position) < 420 ? 1 : 0; focus.value.z += (want - focus.value.z) * (1 - Math.exp(-dt * 5)); rack.root.visible = !!active && cam.position.distanceTo(rack.root.position) < 1400;
@@ -263,7 +276,7 @@ function boot() {
     for (const l of LB) { l.e.style.display = l.on && l.xy ? '' : 'none'; if (l.on && l.xy) l.e.style.transform = `translate(${l.xy[0].toFixed(1)}px,${l.xy[1].toFixed(1)}px) translate(-50%,-50%)`; }
     for (let i = pops.length; i--;) { const p = pops[i]; if (performance.now() > p.end) { p.e.remove(); pops.splice(i, 1); continue; } v.copy(p.get()).project(cam); p.e.style.transform = `translate(${THREE.MathUtils.clamp((v.x + 1) / 2 * W, 80, W - 80)}px,${THREE.MathUtils.clamp((1 - v.y) / 2 * H, 60, H)}px)`; }
   }
-  const sky = createSky({ scene, hemi, sun, calm, onChange: w => { party.hat = w.cal.fest === 'navidad'; host?.night?.(w.night); } }); if (import.meta.env.DEV) window.__.sky = sky;
+  const sky = createSky({ scene, hemi, sun, calm, onChange: w => { party.hat = w.cal.fest === 'navidad'; noche = w.night; host?.night?.(noche && $('#info').hidden); } }); if (import.meta.env.DEV) window.__.sky = sky;
   drawDock(); start({ onData, onStatus: (ok) => { online = ok; if (!list.length) drawDock(); } });
   requestAnimationFrame(loop); setTimeout(() => { $('#load').classList.add('ok'); host?.ready(); }, 350);
 }
