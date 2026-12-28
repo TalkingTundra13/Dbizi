@@ -1,5 +1,6 @@
 // El cielo de San Sebastián: hora real, tiempo que hace y época del año.
 import * as THREE from 'three';
+import { LOW } from './perf.js';
 import { env, roads, height, isSoon, toWorld } from './city.js';
 
 const LAT = 43.318, LON = -1.981;
@@ -41,7 +42,7 @@ export function createSky({ scene, hemi, sun, calm, onChange }) {
 
   // --- farolas y luces de Navidad
   const P = [], CO = []; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (const r of roads) { if (r.k < 2 || r.k > 5) continue; let acc = rnd() * 60; for (let i = 0; i + 1 < r.q.length; i++) { const [ax, az] = r.q[i], [bx, bz] = r.q[i + 1], L = Math.hypot(bx - ax, bz - az); for (; acc < L; acc += 62) { const t = acc / L, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (isSoon(x, z)) continue; P.push(x, height(x, z) + 7, z); CO.push(rnd()); } acc -= L; } }
+  for (const r of LOW ? [] : roads) { if (r.k < 2 || r.k > 5) continue; let acc = rnd() * 60; for (let i = 0; i + 1 < r.q.length; i++) { const [ax, az] = r.q[i], [bx, bz] = r.q[i + 1], L = Math.hypot(bx - ax, bz - az); for (; acc < L; acc += 62) { const t = acc / L, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (isSoon(x, z)) continue; P.push(x, height(x, z) + 7, z); CO.push(rnd()); } acc -= L; } }
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('h', new THREE.Float32BufferAttribute(CO, 1));
   const lm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { n: { value: 0 }, xmas: { value: 0 }, t: { value: 0 }, px: { value: 1 } },
     vertexShader: `attribute float h; uniform float n,xmas,t,px; varying vec3 c; void main(){ vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=clamp(26000./-m.z,4.5,46.)*px; vec3 w=vec3(1.,.78,.36); vec3 f=h<.25?vec3(1.,.25,.35):h<.5?vec3(.25,1.,.55):h<.75?vec3(.35,.6,1.):vec3(1.,.8,.3); c=mix(w,f*(.6+.4*sin(t*2.5+h*40.)),xmas)*n; }`,
@@ -49,7 +50,7 @@ export function createSky({ scene, hemi, sun, calm, onChange }) {
   const lamps = new THREE.Points(lg, lm); lamps.frustumCulled = false; lamps.visible = false; scene.add(lamps);
 
   // --- lluvia y nieve, dibujadas sobre la pantalla
-  const N = 420, RP = [], RS = []; for (let i = 0; i < N; i++) { const a = rnd(), b = rnd(), c = rnd(); for (const [x, y] of [[-1, 0], [1, 0], [-1, 1], [-1, 1], [1, 0], [1, 1]]) { RP.push(x, y, 0); RS.push(a, b, c); } }
+  const N = LOW ? 130 : 420, RP = [], RS = []; for (let i = 0; i < N; i++) { const a = rnd(), b = rnd(), c = rnd(); for (const [x, y] of [[-1, 0], [1, 0], [-1, 1], [-1, 1], [1, 0], [1, 1]]) { RP.push(x, y, 0); RS.push(a, b, c); } }
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(RP, 3)); rg.setAttribute('s', new THREE.Float32BufferAttribute(RS, 3));
   const rm = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { t: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, slant: { value: .12 }, asp: { value: 1 } },
     vertexShader: `attribute vec3 s; uniform float t,wet,snow,slant,asp; varying vec2 u; varying float o; void main(){ float sn=step(.5,snow); float sp=mix(2.6+s.z*1.6,.22+s.z*.25,sn); float y=1.15-fract(s.y+t*sp*.5)*2.3; float x=s.x*2.6-1.3;
@@ -96,7 +97,7 @@ export function createSky({ scene, hemi, sun, calm, onChange }) {
     lamps.visible = night > .03 && dist < 45000; lm.uniforms.n.value = night * THREE.MathUtils.clamp(2.2 - Math.log10(Math.max(300, dist) / 300) * 1.15, .55, 1.6); lm.uniforms.t.value = t; lm.uniforms.px.value = px;
     drops.visible = wet > .03 || snow > .03; rm.uniforms.t.value = t; rm.uniforms.wet.value = wet; rm.uniforms.snow.value = snow; rm.uniforms.asp.value = asp; rm.uniforms.slant.value = Math.min(.5, .06 + S.wind / 110);
     if (K === 'tormenta' && (bolt -= dt) < 0) { strike(); bolt = 5 + Math.random() * 8; }
-    if (S.cal.fireworks && night > .5 && !calm && (nextFw -= dt) < 0) { boom(); nextFw = .5 + Math.random() * 1.4; }
+    if (S.cal.fireworks && !LOW && night > .5 && !calm && (nextFw -= dt) < 0) { boom(); nextFw = .5 + Math.random() * 1.4; }
     for (let i = fw.length; i--;) { const f = fw[i]; f.t += dt; const p = f.o.geometry.attributes.position, k = 1 - Math.exp(-f.t * 2.2); for (let j = 0; j < p.count; j++) p.setXYZ(j, f.v[j * 3] * k, f.v[j * 3 + 1] * k - 45 * f.t * f.t, f.v[j * 3 + 2] * k); p.needsUpdate = true; f.o.material.opacity = Math.max(0, 1 - f.t / 2.1); if (f.t > 2.1) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fw.splice(i, 1); } }
     return { cloud: K === 'despejado' ? .25 : K === 'nubes' ? .6 : 1, amb: env.amb.value, wind: S.wind };
   }

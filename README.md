@@ -1,16 +1,20 @@
 # Bicis San Sebastián en 3D
 
-Mapa 3D con estilo de dibujo de las bicis públicas de San Sebastián, en directo. **Ya disponible para Android. iOS, próximamente.**
+Mapa 3D con estilo de dibujo de las bicis públicas de San Sebastián, en directo. **Ya disponible en la web y para Android. iOS, próximamente.**
+
+### [Abrir la web](https://talkingtundra13.github.io/Dbizi/)
 
 **App no oficial.** No está hecha ni avalada por dBizi ni por PBSC. No inicia sesión ni desbloquea bicis: para eso, usa la [app oficial](https://www.dbizi.eus).
 
 <p>
 <img src="fotos/1-mapa.jpg" width="190" alt="Mapa de San Sebastián con las estaciones y sus bicis">
-<img src="fotos/2-coger-bici.jpg" width="190" alt="Una persona se lleva una bici de la estación Tabakalera">
+<img src="fotos/2-coger-bici.jpg" width="190" alt="Una persona se lleva una bici azul de la estación Andia">
 <img src="fotos/3-noche.jpg" width="190" alt="El Centro de noche, con ventanas encendidas y luces de Navidad">
 <img src="fotos/4-tormenta.jpg" width="190" alt="La ciudad bajo una tormenta, en modo oscuro">
 <img src="fotos/5-lasarte.jpg" width="190" alt="Errekalde y, en oscuro, Lasarte-Oria">
 </p>
+
+<img src="fotos/6-pc.jpg" width="780" alt="La web en un ordenador, con la lista de estaciones a la izquierda y el mapa a la derecha">
 
 ## Tráiler
 
@@ -22,6 +26,7 @@ Un minuto, con música original. Tiene destellos breves en los cambios de tiempo
 
 | Sistema | Archivo | Cómo se instala |
 |---|---|---|
+| Ordenador, o cualquier móvil | [La web](https://talkingtundra13.github.io/Dbizi/) | No hay que instalar nada |
 | Android 8 o superior | [BicisSanSebastian.apk](descargas/BicisSanSebastian.apk) | Ábrelo en el móvil y permite instalar apps de origen desconocido |
 | iPhone | Próximamente | |
 
@@ -32,6 +37,9 @@ Un minuto, con música original. Tiene destellos breves en los cambios de tiempo
 - **Empieza donde estás**, con un círculo de 100 metros y la estación más cercana con bicis, si das permiso de ubicación.
 - **El tiempo real de la ciudad:** lluvia, tormenta, nieve y niebla, y se hace de noche a su hora.
 - **La época del año:** árboles según la estación, luces en Navidad y fuegos artificiales en Semana Grande y Nochevieja.
+- **En el ordenador**, la lista siempre a la vista, filtros por tipo de bici y atajos: `/` busca, `Intro` abre la primera y `Esc` vuelve.
+- **Modo de bajos recursos** para móviles sencillos: el botón de la batería.
+- **Bicis azules y verdes**: las azules son normales y las verdes, eléctricas.
 - **Modo oscuro**, buscador de estaciones y lista de últimos movimientos.
 - **Lasarte-Oria** sale en oscuro, como «Próximamente».
 

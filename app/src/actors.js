@@ -2,32 +2,46 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { height } from './city.js';
+import { LOW } from './perf.js';
 
 const ink = new THREE.Color('#1c1646'), SC = 2.2, SP = .8;
 const grad = new THREE.DataTexture(new Uint8Array([130, 205, 255]), 3, 1, THREE.RedFormat); grad.needsUpdate = true;
 const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
 const hull = new THREE.MeshBasicMaterial({ color: ink, side: THREE.BackSide });
 hull.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * .022;'); };
+const thin = new THREE.MeshBasicMaterial({ color: ink, side: THREE.BackSide }); thin.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * .013;'); }; thin.customProgramCacheKey = () => 'fino';
 const solid = (g, c, out = true) => { const m = new THREE.Mesh(g, toon({ color: c })); if (out) m.add(new THREE.Mesh(g, hull)); return m; };
 const tube = (a, b, r, s = 6) => { a = new THREE.Vector3(...a); b = new THREE.Vector3(...b); const d = b.clone().sub(a); return new THREE.CylinderGeometry(r, r, d.length(), s).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(...a.add(b).multiplyScalar(.5)); };
 const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const k = new THREE.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set([k.r, k.g, k.b], i); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 
 // Bici mirando a +x, ruedas en x=±.55
 const R = .34;
-const wheelG = mergeGeometries([paint(new THREE.TorusGeometry(R - .03, .045, 6, 18), '#2a2352'), ...[0, 1, 2].map(i => paint(tube([-R + .04, 0, 0], [R - .04, 0, 0], .009, 4).rotateZ(i * Math.PI / 3), '#ffffff')), paint(new THREE.CylinderGeometry(.05, .05, .09, 8).rotateX(Math.PI / 2), '#2a2352')]);
-const bodyG = mergeGeometries([
-  ...[[[-.55, R, 0], [-.12, .3, 0], .03], [[-.12, .3, 0], [.4, .62, 0], .055], [[-.12, .3, 0], [-.24, .82, 0], .035], [[-.55, R, 0], [-.2, .62, 0], .025], [[.55, R, 0], [.38, .95, 0], .035]].map(t => paint(tube(...t), '#ffffff')),
-  paint(new THREE.TorusGeometry(R + .05, .035, 5, 10, 2.2).rotateZ(.7).scale(1, 1, 1.6).translate(-.55, R, 0), '#ffffff'), paint(new THREE.TorusGeometry(R + .05, .035, 5, 10, 1.6).rotateZ(.8).scale(1, 1, 1.6).translate(.55, R, 0), '#ffffff'),
-  paint(tube([.38, .95, 0], [.34, 1.04, 0], .028), '#2a2352'), paint(tube([.3, 1.05, -.27], [.3, 1.05, .27], .028), '#2a2352'),
-  paint(new THREE.SphereGeometry(.13, 8, 6).scale(1.25, .4, .85).translate(-.27, .86, 0), '#2a2352'), paint(new THREE.BoxGeometry(.24, .18, .32).translate(.62, .9, 0), '#5d4fa8')]);
-const dockedG = mergeGeometries([bodyG, wheelG.clone().translate(-.55, R, 0), wheelG.clone().translate(.55, R, 0)]);
-const crankG = mergeGeometries([paint(tube([0, 0, .08], [0, -.16, .08], .018, 4), '#2a2352'), paint(tube([0, 0, -.08], [0, .16, -.08], .018, 4), '#2a2352'), paint(new THREE.BoxGeometry(.13, .03, .1).translate(0, -.16, .14), '#2a2352'), paint(new THREE.BoxGeometry(.13, .03, .1).translate(0, .16, -.14), '#2a2352')]);
-export const KIND = { n: '#ff4d6d', e: '#12c98c' };
+const BLK = '#23233a', GRY = '#aab0c0', WHT = '#ffffff';
+const box = (w, h, d, x, y, z, rz = 0) => new THREE.BoxGeometry(w, h, d).rotateZ(rz).translate(x, y, z), disc = (q, h, x, y, z) => new THREE.CylinderGeometry(q, q, h, 14).rotateX(Math.PI / 2).translate(x, y, z);
+const arc = (q, th, from, to, x, sz = 1.7) => new THREE.TorusGeometry(q, th, 5, 14, to - from).rotateZ(from).scale(1, 1, sz).translate(x, R, 0);
+const wheelG = mergeGeometries([paint(new THREE.TorusGeometry(R - .025, .034, 6, 22), BLK), paint(new THREE.TorusGeometry(R - .062, .017, 5, 22), GRY), ...[0, 1, 2, 3].map(i => paint(tube([-R + .07, 0, 0], [R - .07, 0, 0], .006, 4).rotateZ(i * Math.PI / 4), GRY)), ...[-1, 1].map(i => paint(box(.022, .085, .03, i * .2, 0, 0), '#ff8a1f')), paint(disc(.045, .1, 0, 0, 0), GRY)]);
+// panel blanco del guardabarros, visto por los dos lados
+const skirt = (from, to, x, q0 = .245) => [1, -1].map(k => { const n = 12, v = [], at = (q, a) => [x + Math.cos(a) * q, R + Math.sin(a) * q, k * .062]; for (let i = 0; i < n; i++) { const a = from + (to - from) * i / n, b = from + (to - from) * (i + 1) / n, A = at(q0, a), B = at(.4, a), D = at(q0, b), E = at(.4, b); v.push(...(k > 0 ? [A, B, E, A, E, D] : [A, E, B, A, D, E]).flat()); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(v.map((_, i) => i % 3 === 2 ? k : 0), 3)); return paint(g, WHT); });
+// lo que lleva el color de la bici: cuadro bajo, tapa de la consola y una marca en los paneles
+const frameG = mergeGeometries([
+  ...[[[-.12, .31, 0], [.41, .7, 0], .078], [[-.12, .3, 0], [-.215, .68, 0], .058], [[-.52, .355, .045], [-.08, .33, .045], .032], [[-.52, .355, -.045], [-.08, .33, -.045], .032], [[-.5, .43, .04], [.08, .445, .03], .034], [[-.5, .43, -.04], [.08, .445, -.03], .034]].map(t => paint(tube(...t), WHT)),
+  paint(box(.03, .17, .2, .7, 1, 0, -.12), WHT), paint(box(.12, .02, .17, .56, 1.1, 0, -.12), WHT), ...[1, -1].flatMap(k => [paint(disc(.055, .012, -.72, .6, k * .064), WHT), paint(disc(.045, .012, .41, .62, k * .064), WHT)])]);
+// el resto, igual en las dos
+const partsG = mergeGeometries([
+  arc(R + .055, .022, .5, 3.25, -.55), arc(R + .055, .022, 1.05, 3.05, .55), tube([.42, .66, 0], [.37, 1, 0], .046), tube([.37, 1, 0], [.31, 1.06, 0], .03), tube([.31, 1.06, -.25], [.31, 1.06, .25], .021),
+  ...[1, -1].flatMap(k => [tube([.31, 1.06, k * .24], [.2, 1.07, k * .29], .027), tube([.44, .7, k * .05], [.55, R, k * .06], .022)]),
+  box(.19, .22, .23, .59, .985, 0, -.12), tube([.42, .84, 0], [.6, .88, 0], .03), new THREE.SphereGeometry(.13, 10, 6).scale(1.3, .38, .85).translate(-.27, .865, 0), disc(.125, .05, -.12, .3, .05), box(.4, .1, .03, -.33, .325, .055)].map(g => paint(g, BLK)).concat(
+  [tube([-.215, .66, 0], [-.255, .85, 0], .024), box(.07, .05, .07, .52, .74, 0), box(.012, .07, .1, .692, .9, 0)].map(g => paint(g, GRY)), skirt(1.35, 3.05, -.55), skirt(1.5, 2.95, .55, .27)));
+const motorG = mergeGeometries([paint(disc(.14, .17, -.1, .32, 0), BLK), paint(disc(.07, .185, -.1, .32, 0), GRY), paint(box(.34, .075, .09, .12, .5, 0, .635), BLK)]);
+const withWheels = g => mergeGeometries([g, wheelG.clone().translate(-.55, R, 0), wheelG.clone().translate(.55, R, 0)]);
+const dockedG = withWheels(partsG);
+const crankG = mergeGeometries([paint(tube([0, 0, .1], [0, -.16, .1], .018, 4), GRY), paint(tube([0, 0, -.1], [0, .16, -.1], .018, 4), GRY), paint(new THREE.BoxGeometry(.13, .03, .1).translate(0, -.16, .15), BLK), paint(new THREE.BoxGeometry(.13, .03, .1).translate(0, .16, -.15), BLK)]);
+export const KIND = { n: '#1f6fb8', e: '#3cc04a' };
 
 function makeBike(kind) {
   const g = new THREE.Group(), m = toon({ vertexColors: true, color: KIND[kind] }), dark = toon({ vertexColors: true });
-  const part = (geo, mat) => { const o = new THREE.Mesh(geo, mat); o.add(new THREE.Mesh(geo, hull)); g.add(o); return o; };
-  part(bodyG, m); g.w1 = part(wheelG, dark); g.w2 = part(wheelG, dark); g.cr = part(crankG, dark);
+  const part = (geo, mat) => { const o = new THREE.Mesh(geo, mat); o.add(new THREE.Mesh(geo, thin)); g.add(o); return o; };
+  part(frameG, m); part(partsG, dark); if (kind === 'e') part(motorG, dark); g.w1 = part(wheelG, dark); g.w2 = part(wheelG, dark); g.cr = part(crankG, dark);
   g.w1.position.set(-.55, R, 0); g.w2.position.set(.55, R, 0); g.cr.position.set(-.12, .3, 0); g.roll = 0;
   g.spin = d => { g.roll += d; g.w1.rotation.z = g.w2.rotation.z = -g.roll / R; g.cr.rotation.z = -g.roll * 1.5; };
   return g;
@@ -86,11 +100,11 @@ export class Rack {
     const rr = (w, d, r) => { const p = new THREE.Shape(); p.moveTo(-w + r, -d); p.lineTo(w - r, -d); p.quadraticCurveTo(w, -d, w, -d + r); p.lineTo(w, d - r); p.quadraticCurveTo(w, d, w - r, d); p.lineTo(-w + r, d); p.quadraticCurveTo(-w, d, -w, d - r); p.lineTo(-w, -d + r); p.quadraticCurveTo(-w, -d, -w + r, -d); return p; };
     const slab = (w, d, h, y, c) => { const o = solid(new THREE.ExtrudeGeometry(rr(w, d, .5), { depth: h, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2), c); o.position.y = y - h; this.root.add(o); };
     slab(w + .25, 1.65, 3, -.08, '#ffffff'); slab(w, 1.45, .3, 0, '#7a5cff');
-    const D = new THREE.Object3D(), inst = (g, mat, k) => { const a = new THREE.InstancedMesh(g, mat, k), b = new THREE.InstancedMesh(g, hull, k); b.instanceMatrix = a.instanceMatrix; a.frustumCulled = b.frustumCulled = false; this.root.add(a, b); return a; };
+    const D = new THREE.Object3D(), inst = (g, mat, k, edge = hull) => { const a = new THREE.InstancedMesh(g, mat, k), b = new THREE.InstancedMesh(g, edge, k); b.instanceMatrix = a.instanceMatrix; a.frustumCulled = b.frustumCulled = false; this.root.add(a); if (!LOW) this.root.add(b); return a; };
     this.sx = i => (i - (n - 1) / 2) * SP;
     const post = inst(paintPost(), toon({ vertexColors: true }), n); this.lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial(), n); this.lamp.frustumCulled = false; this.root.add(this.lamp);
     for (let i = 0; i < n; i++) { D.scale.setScalar(1); D.rotation.set(0, 0, 0); D.position.set(this.sx(i), 0, -1.05); D.updateMatrix(); post.setMatrixAt(i, D.matrix); D.position.y = .86; D.updateMatrix(); this.lamp.setMatrixAt(i, D.matrix); }
-    this.bikes = inst(dockedG, toon({ vertexColors: true }), Math.max(1, n)); this.refresh(); this.grow = 0;
+    const q = Math.max(1, n); this.bikes = inst(frameG, toon({ vertexColors: true }), q, thin); this.rest = inst(dockedG, toon({ vertexColors: true }), q, thin); this.motors = inst(motorG, toon({ vertexColors: true }), q, thin); this.refresh(); this.grow = 0;
     // tótem
     const t = solid(new THREE.BoxGeometry(.6, 2, .22).translate(0, 1, 0), '#ffd21f'), sc = solid(new THREE.BoxGeometry(.42, .5, .05).translate(0, 1.5, .12), '#8ff3ff'); t.position.set(-w + .45, 0, -.9); t.add(sc); this.root.add(t);
     // ruta en coordenadas locales
@@ -99,8 +113,8 @@ export class Rack {
   }
   refresh(skip = -1) {
     const D = new THREE.Object3D(), c = new THREE.Color();
-    this.st.occ.forEach((k, i) => { const on = k && i !== skip; D.position.set(this.sx(i), 0, 0); D.rotation.y = Math.PI / 2; D.scale.setScalar(on ? 1 : 0); D.updateMatrix(); this.bikes.setMatrixAt(i, D.matrix); this.bikes.setColorAt(i, c.set(KIND[k] || '#fff')); this.lamp.setColorAt(i, c.set(on ? '#ff4d6d' : '#7dff8a')); });
-    this.bikes.instanceMatrix.needsUpdate = this.bikes.instanceColor.needsUpdate = this.lamp.instanceColor.needsUpdate = true;
+    this.st.occ.forEach((k, i) => { const on = k && i !== skip; D.position.set(this.sx(i), 0, 0); D.rotation.y = Math.PI / 2; D.scale.setScalar(on ? 1 : 0); D.updateMatrix(); this.bikes.setMatrixAt(i, D.matrix); this.rest.setMatrixAt(i, D.matrix); D.scale.setScalar(on && k === 'e' ? 1 : 0); D.updateMatrix(); this.motors.setMatrixAt(i, D.matrix); this.bikes.setColorAt(i, c.set(KIND[k] || '#fff')); this.lamp.setColorAt(i, c.set(on ? '#ff4d6d' : '#7dff8a')); });
+    this.rest.instanceMatrix.needsUpdate = this.motors.instanceMatrix.needsUpdate = this.bikes.instanceMatrix.needsUpdate = this.bikes.instanceColor.needsUpdate = this.lamp.instanceColor.needsUpdate = true;
   }
   hide() { this.clearActs(); this.root.visible = false; this.st = null; }
   clearActs() { for (const a of this.acts) { this.root.remove(a.p, a.b); a.done(); } this.acts = []; }
@@ -153,7 +167,7 @@ function paintPost() { return mergeGeometries([paint(new THREE.BoxGeometry(.2, .
 export function decor(scene, toWorld) {
   const put = (o, lat, lon, s = 1, dy = 0) => { const [x, z] = toWorld(lat, lon); o.position.set(x, height(x, z) + dy, z); o.scale.setScalar(s); scene.add(o); return o; };
   const clouds = [], boats = [];
-  for (let i = 0; i < 22; i++) { const g = new THREE.Group(); for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(80 + (j * 37 % 50), 2), new THREE.MeshBasicMaterial({ color: j % 2 ? '#ffffff' : '#eafcff', transparent: true })); m.position.set((j - 2) * 95, (j * 53 % 40) - 10, (j * 71 % 60) - 30); m.scale.y = .6; g.add(m); } g.position.set(-5400 + (i * 2311 % 10800), 760 + (i * 97 % 260), -2900 + (i * 3373 % 9000)); scene.add(g); clouds.push(g); }
+  for (let i = 0; i < (LOW ? 5 : 22); i++) { const g = new THREE.Group(); for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(80 + (j * 37 % 50), 2), new THREE.MeshBasicMaterial({ color: j % 2 ? '#ffffff' : '#eafcff', transparent: true })); m.position.set((j - 2) * 95, (j * 53 % 40) - 10, (j * 71 % 60) - 30); m.scale.y = .6; g.add(m); } g.position.set(-5400 + (i * 2311 % 10800), 760 + (i * 97 % 260), -2900 + (i * 3373 % 9000)); scene.add(g); clouds.push(g); }
   [[43.3185, -1.9925], [43.3195, -1.996], [43.3172, -1.9965], [43.327, -2.002], [43.331, -1.985], [43.3325, -1.972], [43.3305, -2.012]].forEach(([a, b], i) => { const g = new THREE.Group(), h = solid(new THREE.SphereGeometry(3, 10, 6, 0, 6.3, 1.57, 1.57).scale(2, .8, .8), ['#ff4d6d', '#ffffff', '#ffd21f'][i % 3]); h.position.y = 1.6; const s = new THREE.Shape([[0, 0], [0, 13], [6, 0]].map(p => new THREE.Vector2(...p))), v = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: '#fff', side: 2 })), v2 = new THREE.Mesh(new THREE.ShapeGeometry(s).scale(-.7, .8, 1), new THREE.MeshBasicMaterial({ color: ['#ffd21f', '#ff8a2b', '#7a5cff'][i % 3], side: 2 })); v.position.set(.3, 2.6, 0); v2.position.set(-.3, 2.6, 0); g.add(h, v, v2); put(g, a, b, 3.2); g.position.y = 0; g.rotation.y = i * 1.7; boats.push(g); });
   const box = (w, h, d, c, y) => { const m = solid(new THREE.BoxGeometry(w, h, d), c); m.position.y = y + h / 2; return m; };
   const urg = new THREE.Group(), st = solid(new THREE.CapsuleGeometry(2.4, 8, 3, 10), '#ffffff'), hd = solid(new THREE.SphereGeometry(2, 12, 10), '#ffffff'); st.position.y = 21; hd.position.y = 29; urg.add(box(18, 9, 14, '#ffe0a8', 0), box(9, 7, 9, '#ffd0dc', 9), st, hd); put(urg, 43.3239, -1.9892, 1.7, -1);

@@ -4,16 +4,17 @@
 <meta name="theme-color" content="#7fe3f0"><title>Bicis San Sebastián</title></head>
 <body>
 <div id="sky"><i></i></div><canvas id="gl"></canvas><div id="fog"></div><div id="labels"></div><div id="pops"></div>
-<header id="top"><h1><button id="city" aria-label="San Sebastián, cambiar de ciudad"><span>San</span> <span>Sebastián</span></button></h1><div class="chips"><p id="live" role="status"><i></i><b>Conectando…</b></p><p id="wx" hidden></p></div><p id="note" role="status" hidden></p></header>
+<header id="top"><h1><button id="city" aria-label="San Sebastián, cambiar de ciudad"><span data-t="San">San</span> <span data-t="Sebastián">Sebastián</span></button></h1><div class="chips"><p id="live" role="status"><i></i><b>Conectando…</b></p><p id="wx" hidden></p></div><p id="note" role="status" hidden></p></header>
 <nav id="tools">
  <button id="bList" aria-label="Buscar estación"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/></svg></button>
  <button id="bHome" aria-label="Ver toda la ciudad"><svg viewBox="0 0 24 24"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v9.5h12V10"/></svg></button>
  <button id="bMe" hidden aria-label="Ir a mi posición"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
  <button id="bFollow" aria-label="Seguir los movimientos en directo" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="m15 11 6-3.5v9L15 13z"/></svg></button>
  <button id="bDark" aria-label="Modo oscuro" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg></button>
+ <button id="bLow" aria-label="Modo de bajos recursos" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="15.5" height="9" rx="2.6"/><path d="M21 11.2v2.6M6.8 11.3v2.4"/></svg></button>
 </nav>
 <section id="dock"></section>
-<section id="sheet" hidden aria-label="Estaciones"><div class="sh"><input id="q" type="search" placeholder="Busca tu estación" aria-label="Busca tu estación" autocomplete="off"><button id="bClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div id="seg"><button data-s="s" aria-pressed="true">Estaciones</button><button data-s="m" aria-pressed="false">Movimientos</button></div><div id="list"></div><p class="cr">Datos: GBFS del servicio de bicis de San Sebastián · Mapa: © colaboradores de OpenStreetMap · Relieve: Terrain Tiles · Tiempo: Open-Meteo. App no oficial.</p></section>
+<section id="sheet" hidden aria-label="Estaciones"><div class="sh"><input id="q" type="search" placeholder="Busca tu estación" aria-label="Busca tu estación" autocomplete="off"><button id="bClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div id="seg"><button data-s="s" aria-pressed="true">Estaciones</button><button data-s="m" aria-pressed="false">Movimientos</button></div><div id="kind" role="group" aria-label="Qué número se ve en el mapa"><button data-k="t" aria-pressed="true">Todas</button><button data-k="n" aria-pressed="false" style="--c:#a8d0fa">Normales</button><button data-k="e" aria-pressed="false" style="--c:#9deb9f">Eléctricas</button><button data-k="h" aria-pressed="false" style="--c:#e3dcff">Huecos</button></div><div id="list"></div><p class="cr">Datos: GBFS del servicio de bicis de San Sebastián · Mapa: © colaboradores de OpenStreetMap · Relieve: Terrain Tiles · Tiempo: Open-Meteo. App no oficial.</p></section>
 <div id="load"><div class="wh"><i></i><i></i></div><p>Dibujando la ciudad…</p></div>
 <script type="module" src="/src/main.js"></script>
 </body></html>

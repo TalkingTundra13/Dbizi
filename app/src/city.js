@@ -1,6 +1,7 @@
 // La ciudad: relieve, mar, calles, edificios y árboles, con estética de dibujo.
 import * as THREE from 'three';
 import C from './city.json';
+import { LOW } from './perf.js';
 
 export const INK = '#1c1646';
 const VE = 1.15, W = C.x1 - C.x0, D = C.z1 - C.z0;
@@ -104,10 +105,11 @@ void main(){ vec4 c=texture2D(map,vUv); vec2 d=(vP-rect.xy)/rect.zw;
  gl_FragColor=vec4(mix(mix(c.rgb/c.a,vec3(.97,.98,1.),snow*.62)*mix(vec3(.82,.80,1.06),vec3(1.),(s-.7)/.3),FOG,mist(vP))*amb,1.); }`;
 
 export function buildCity(scene, big) {
-  const NX = 3, NZ = 3, px = big ? 3072 : 2048;
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
+  const NX = 3, NZ = 3, px = LOW ? 1024 : big ? 3072 : 2048, DT = LOW ? 1024 : 2048;
+  const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = LOW ? 1 : 4; return t; };
+  const once = (t, c) => { t.onUpdate = () => { c.width = c.height = 1; }; return t; }; // una vez en la gráfica, el lienzo sobra: libera más de 100 MB
   // --- parche de detalle alrededor de la estación enfocada
-  const dc = document.createElement('canvas'); dc.width = dc.height = 2048;
+  const dc = document.createElement('canvas'); dc.width = dc.height = DT;
   const dctx = dc.getContext('2d', { willReadFrequently: true }), det = tex(dc), rect = { value: new THREE.Vector4(0, 0, 0, 0) };
   const setDetail = (x, z) => {
     const R = 420; if (rect.value.z && Math.hypot(rect.value.x + R / 2 - x, rect.value.y + R / 2 - z) < 60) return;
@@ -128,7 +130,7 @@ export function buildCity(scene, big) {
       if (i < i1 && j < j1) { const a = (j - j0) * n + i - i0; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
-    scene.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: tex(c) }, det: { value: det }, rect, amb: env.amb, snow: env.snow }, vertexShader: tileVS, fragmentShader: tileFS })));
+    scene.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: once(tex(c), c) }, det: { value: det }, rect, amb: env.amb, snow: env.snow }, vertexShader: tileVS, fragmentShader: tileFS })));
   }
   // --- canto de la maqueta
   const bp = [], bc = [], side = (i, j, i2, j2) => {
@@ -151,7 +153,7 @@ export function buildCity(scene, big) {
     const so = isSoon(mx, mz), dk = c => so ? [c[0] * .24 + 14 | 0, c[1] * .2 + 10 | 0, c[2] * .32 + 42 | 0] : c;
     const w = dk(hx(b.k === 1 ? '#8ff3ff' : b.k === 2 ? '#fff0c9' : WALL[(n * 7 + (n >> 3)) % WALL.length])), r = dk(hx(b.k === 1 ? '#d8fdff' : b.k === 3 ? '#8fd8e8' : ROOF[(n * 5 + (n >> 2)) % ROOF.length]));
     const v = (x, z, y, nx, ny, nz, k, u) => { ch.P.push(x, base, z); ch.N.push(nx * 127, ny * 127, nz * 127); ch.K.push(...k, b.k === 1 ? 128 : so ? 200 : 255); ch.U.push(u, y); ch.M.push(mx, mz, rad); };
-    const ln = (x, z, y) => { ch.LP.push(x, base, z); ch.LV.push(y); ch.LM.push(mx, mz, rad); };
+    const ln = (x, z, y) => { if (LOW) return; ch.LP.push(x, base, z); ch.LV.push(y); ch.LM.push(mx, mz, rad); };
     let ar = 0; q.forEach((p, i) => { const s = q[(i + 1) % q.length]; ar += p[0] * s[1] - s[0] * p[1]; }); const sg = ar > 0 ? 1 : -1;
     q.forEach((p, i) => {
       const s = q[(i + 1) % q.length], L = Math.hypot(s[0] - p[0], s[1] - p[1]) || 1, nx = (s[1] - p[1]) / L * sg, nz = -(s[0] - p[0]) / L * sg, uw = Math.max(1, Math.round(L / 3.4));
@@ -167,10 +169,10 @@ export function buildCity(scene, big) {
     void main(){ vC=col; vN=normal; vU=uv; vec3 p=position; float k=sq(mid); p.y+=uv.y*k-(1.-k)*9.; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
     fragmentShader: `uniform vec3 amb; uniform float night, snow; varying vec4 vC; varying vec3 vN; varying vec2 vU; void main(){ vec3 c=vC.rgb, em=vec3(0.); float ek=0.; if(vU.x<0.&&vC.a>.9) c=mix(c,vec3(.97,.98,1.),snow*.8); float l=dot(normalize(vN),normalize(vec3(-.6,.7,.45)));
       if(vU.x>=0.){ c*= l>.35?vec3(1.):(l>-.1?vec3(.90,.86,.96):vec3(.74,.68,.90));
-        if(vC.a>.7){ vec2 f=vec2(fract(vU.x),fract(vU.y/3.1)); float d=max(fwidth(vU.x),fwidth(vU.y/3.1)); float k=smoothstep(.45,.12,d);
+        if(vC.a>${LOW ? '9.' : '.7'}){ vec2 f=vec2(fract(vU.x),fract(vU.y/3.1)); float d=max(fwidth(vU.x),fwidth(vU.y/3.1)); float k=smoothstep(.45,.12,d);
           vec2 q=abs(f-vec2(.5,.52)); float o=step(q.x,.27)*step(q.y,.34)*step(0.,vU.y), i=step(q.x,.2)*step(q.y,.28)*step(0.,vU.y);
           vec3 g=mix(vec3(.36,.78,.96),vec3(.86,.98,1.),step(.62,f.x*.6+f.y*.7)); if(vC.a<.9){ float n=fract(sin(dot(floor(vec2(vU.x,vU.y/3.1)),vec2(12.9,78.2)))*43758.5); g=n>.62?vec3(1.,.80,.30):vec3(.13,.10,.30); } if(vC.a>.9&&night>.02){ float n=fract(sin(dot(floor(vec2(vU.x,vU.y/3.1)),vec2(12.9,78.2))+c.r*7.)*43758.5); ek=step(.52,n)*i*k*night; em=vec3(1.,.80,.34); g=mix(g,vec3(.30,.36,.62),night); } c=mix(c,mix(c*.62,g,i),o*k); }
-        else { c=mix(c,vec3(1.),.35*step(.86,fract(vU.x*1.2+vU.y*.2))); } }
+        else if(vC.a<.6){ c=mix(c,vec3(1.),.35*step(.86,fract(vU.x*1.2+vU.y*.2))); } }
       gl_FragColor=vec4(mix(c*amb,em,ek),1.); }` });
   const lineOp = { value: .5 };
   const lm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uF: focus, o: lineOp }, vertexShader: `${squash} attribute float v; attribute vec3 mid; void main(){ vec3 p=position; float k=sq(mid); p.y+=v*k-(1.-k)*9.; vec4 m=modelViewMatrix*vec4(p,1.); m.xyz*=.9992; gl_Position=projectionMatrix*m; }`, fragmentShader: `uniform float o; void main(){ gl_FragColor=vec4(.11,.086,.275,o);} ` });
@@ -179,7 +181,7 @@ export function buildCity(scene, big) {
     f('position', Float32Array, 3, 'P'); f('normal', Int8Array, 3, 'N'); f('col', Uint8Array, 4, 'K'); f('uv', Float32Array, 2, 'U'); f('mid', Float32Array, 3, 'M');
     g.computeBoundingSphere(); g.boundingSphere.radius += 80; scene.add(new THREE.Mesh(g, bm));
     const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(c.LP, 3)); e.setAttribute('v', new THREE.Float32BufferAttribute(c.LV, 1)); e.setAttribute('mid', new THREE.Float32BufferAttribute(c.LM, 3));
-    e.computeBoundingSphere(); e.boundingSphere.radius += 80; scene.add(new THREE.LineSegments(e, lm));
+    if (c.LP.length) { e.computeBoundingSphere(); e.boundingSphere.radius += 80; scene.add(new THREE.LineSegments(e, lm)); }
   }
 
   // --- árboles
@@ -191,7 +193,7 @@ export function buildCity(scene, big) {
     vec4 o=instanceMatrix*vec4(0.,0.,0.,1.); vec4 p=instanceMatrix*vec4(position,1.); p.xyz=mix(o.xyz,p.xyz,smoothstep(.3,.9,sq(vec3(o.xz,0.)))); gl_Position=projectionMatrix*modelViewMatrix*p; }`,
     fragmentShader: `uniform vec3 amb; varying vec3 vC; varying float l; void main(){ gl_FragColor=vec4(vC*(l>.45?vec3(1.12):(l>-.05?vec3(.93):vec3(.70,.72,.86)))*amb,1.);} ` });
   const G = [[.24, .74, .36], [.36, .82, .34], [.16, .64, .42], [.55, .86, .28], [.12, .58, .38]], tb = Array.from({ length: 8 }, () => []);
-  for (let i = 0; i < C.trees.length; i += 2) tb[Math.min(3, C.trees[i] / W * 4 | 0) + 4 * Math.min(1, C.trees[i + 1] / D * 2 | 0)].push(C.trees[i] + C.x0, C.trees[i + 1] + C.z0);
+  for (let i = 0; i < C.trees.length; i += LOW ? 8 : 2) tb[Math.min(3, C.trees[i] / W * 4 | 0) + 4 * Math.min(1, C.trees[i + 1] / D * 2 | 0)].push(C.trees[i] + C.x0, C.trees[i + 1] + C.z0);
   const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const l of tb) {
     const n = l.length / 2; if (!n) continue; const g = tg.clone(), k = new Float32Array(n * 3), im = new THREE.InstancedMesh(g, tm, n);

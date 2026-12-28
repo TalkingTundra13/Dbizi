@@ -7,6 +7,7 @@ import { Rack, decor, party } from './actors.js';
 import { start } from './data.js';
 import { touchMap } from './touch.js';
 import { createSky } from './sky.js';
+import { LOW, chosen, setLow, reload } from './perf.js';
 import { buildWorld, surface } from './world.js';
 
 const $ = s => document.querySelector(s), el = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; p?.append(e); return e; };
@@ -19,8 +20,9 @@ await0();
 function await0() { requestAnimationFrame(() => setTimeout(boot, 30)); } // deja pintar la pantalla de carga
 
 function boot() {
-  const rnd = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, alpha: true, powerPreference: 'high-performance' });
-  rnd.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.75 : 2));
+  const rnd = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: !LOW, alpha: true, powerPreference: LOW ? 'low-power' : 'high-performance' });
+  $('#gl').addEventListener('webglcontextlost', () => setTimeout(reload, 400)); // si el móvil recupera la gráfica, se vuelve a dibujar
+  rnd.setPixelRatio(LOW ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, touch ? 1.75 : 2)); document.documentElement.classList.toggle('low', LOW);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 10, 30000);
   const hemi = new THREE.HemisphereLight('#ffffff', '#b9a5ff', 1.9); scene.add(hemi); const sun = new THREE.DirectionalLight('#fff4d6', 2.1); sun.position.set(-.55, .8, .5); scene.add(sun);
   const city = buildCity(scene, !touch), world = buildWorld(scene), rack = new Rack(scene), tickDecor = decor(scene, toWorld);
@@ -30,7 +32,9 @@ function boot() {
   // --- cámara
   let W, H, shift = 0, lastTouch = -1e9, fly = null;
   const size = () => { W = innerWidth; H = innerHeight; rnd.setSize(W, H, false); cam.aspect = W / H; lens(); };
-  const lens = () => { cam.setViewOffset(W, H, 0, H * shift, W, H); };
+  // en pantallas de ordenador la lista está siempre a la vista, a la izquierda, y el mapa se centra en lo que queda
+  const wideQ = matchMedia('(min-width:1000px) and (min-height:560px)'); let wide = !embed && wideQ.matches;
+  const lens = () => { cam.setViewOffset(W, H, wide ? -215 : 0, wide ? 0 : H * shift, W, H); };
   addEventListener('resize', size); size();
   const homePose = () => { const [x, z] = toWorld(43.3165, -1.985), d = Math.min(FAR, Math.max(4200, 4300 / Math.min(1, cam.aspect * 1.05))); return { t: new THREE.Vector3(x, 0, z), d, pol: .82, az: -.18 }; };
   const pose = () => { const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)); return { t: ctl.target.clone(), d: s.radius, pol: s.phi, az: s.theta }; };
@@ -60,10 +64,13 @@ function boot() {
   const LB = [['Parte Vieja', 43.3238, -1.9842], ['Centro', 43.3186, -1.9825], ['Gros', 43.3236, -1.9725], ['Egia', 43.3178, -1.9685], ['Amara', 43.3065, -1.9765], ['Antiguo', 43.3105, -2.007], ['Aiete', 43.3025, -1.991], ['Intxaurrondo', 43.3155, -1.9545], ['Altza', 43.3165, -1.931], ['La Concha', 43.3178, -1.9925, 'sea'], ['Ondarreta', 43.3178, -2.0035, 'sea'], ['Zurriola', 43.3275, -1.977, 'sea'], ['Urgull', 43.3248, -1.9905, 'hill'], ['Igeldo', 43.3215, -2.0115, 'hill'], ['Santa Clara', 43.3225, -1.9995, 'hill'], ['Ulia', 43.3315, -1.953, 'hill'], ['Anoeta', 43.3013, -1.9735], ['Igara', 43.3015, -2.0125], ['Añorga', 43.2868, -2.0015], ['Errekalde', 43.2806, -2.0060], ['Zubieta', 43.2695, -2.0365], ['Martutene', 43.2965, -1.9545], ['Astigarraga', 43.2815, -1.9485], ['Hernani', 43.2665, -1.9755], ['Lasarte-Oria', 43.2660, -2.0170, 'soon']]
     .map(l => [...l.slice(0, 3), l[3] || '', l[3] === 'soon' ? 0 : 700, 26000]).concat(
     [])
-    .map(([n, a, b, c, lo, hi]) => { const e = el('div', 'lb ' + (c || ''), $('#labels')); e.textContent = n; if (c === 'soon') el('small', '', e).textContent = 'Próximamente'; const [x, z] = toWorld(a, b); return { e, lo, hi, p: new THREE.Vector3(x, surface(x, z) + 45, z), w: n.length * 9 + 10, h: c === 'soon' ? 58 : 20 }; });
+    .map(([n, a, b, c, lo, hi]) => { const e = el('div', 'lb ' + (c || ''), $('#labels')); e.textContent = e.dataset.t = n; if (c === 'soon') el('small', '', e).textContent = 'Próximamente'; const [x, z] = toWorld(a, b); return { e, lo, hi, p: new THREE.Vector3(x, surface(x, z) + 45, z), w: n.length * 9 + 10, h: c === 'soon' ? 58 : 20 }; });
 
   // --- estaciones
   let list = [], byId = new Map(), sel = null, active = null, ret = null, follow = null, moves = [], online = null, stamp = 0, following = !calm;
+  let kind = 't'; const val = d => kind === 'n' ? d.n : kind === 'e' ? d.e : kind === 'h' ? d.empty : d.total;
+  const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, detail = d => `${pl(d.n, 'normal', 'normales')}, ${pl(d.e, 'eléctrica', 'eléctricas')}, ${pl(d.empty, 'hueco', 'huecos')}`;
+  const pin = st => { const v = val(st.d); st.e.firstChild.firstChild.textContent = v; st.e.style.setProperty('--c', col(v)); };
   const col = n => n === 0 ? '#cfc8e6' : n < 4 ? '#ffb03d' : '#3fe08f';
   function sync(st) { // ajusta los huecos dibujados a los datos
     const cap = Math.max(1, st.d.total + st.d.empty); let o = st.occ;
@@ -78,8 +85,8 @@ function boot() {
     stamp = at; const before = new Map([...byId].map(([k, v]) => [k, v.occ]));
     for (const d of s) {
       let st = byId.get(d.id);
-      if (!st) { const [x, z] = toWorld(d.lat, d.lon); st = { id: d.id, x, z, p: new THREE.Vector3(x, height(x, z) + 14, z) }; const b = st.e = el('button', 'mk', $('#labels')); b.innerHTML = '<b><span></span></b>'; b.onclick = () => select(st); byId.set(d.id, st); }
-      const ch = st.d && st.d.total !== d.total; st.d = d; st.e.firstChild.firstChild.textContent = d.total; st.e.style.setProperty('--c', col(d.total)); st.e.setAttribute('aria-label', `${d.name}, ${d.total} bicis`);
+      if (!st) { const [x, z] = toWorld(d.lat, d.lon); st = { id: d.id, x, z, p: new THREE.Vector3(x, height(x, z) + 14, z) }; const b = st.e = el('button', 'mk', $('#labels')); b.innerHTML = '<b><span></span></b><i class="tt"><u></u><small></small></i>'; b.onclick = () => select(st); byId.set(d.id, st); }
+      const ch = st.d && st.d.total !== d.total; st.d = d; pin(st); st.e.setAttribute('aria-label', `${d.name}, ${d.total} bicis`); st.e.lastChild.firstChild.textContent = d.name; st.e.lastChild.lastChild.textContent = detail(d);
       if (ch) { st.e.classList.remove('bump'); void st.e.offsetWidth; st.e.classList.add('bump'); }
     }
     const ids = new Set(s.map(d => d.id)); for (const [k, v] of byId) if (!ids.has(k)) { v.e.remove(); byId.delete(k); }
@@ -102,7 +109,7 @@ function boot() {
   function say(txt, get, y = true, ms = 1500) { const e = el('div', 'pop' + (y ? ' y' : ''), $('#pops')), q = el('span', '', e); q.textContent = txt; q.style.animationDuration = ms + 'ms'; pops.push({ e, get, end: performance.now() + ms }); }
   async function pump(force) {
     if (playing || !queue.length) return;
-    const idle = performance.now() - lastTouch > (embed ? 20000 : 7000) && $('#sheet').hidden;
+    const idle = performance.now() - lastTouch > (embed ? 20000 : 7000) && (wide || $('#sheet').hidden);
     let i = force ? queue.findIndex(q => q === force) : queue.findIndex(q => q.id === active?.id && near());
     const roam = i < 0 && following && idle && !sel; if (i < 0 && roam) i = 0;
     if (i < 0) { // sin animar: se conserva en la lista y se actualiza la estación
@@ -142,12 +149,12 @@ function boot() {
     let h; const here = playing && playing.id === sel?.id;
     if (sel) {
       const d = sel.d, same = d.addr.toLowerCase() === d.name.toLowerCase() || !d.addr;
-      h = `<div class="card"><button class="x" data-a="x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button><h2>${esc(d.name)}</h2><p class="ad">${same ? 'San Sebastián' : esc(d.addr)}${d.open ? '' : ' · Fuera de servicio'}</p><div class="nums">${cell(d.n, 'Normales', '#ffb3c1')}${cell(d.e, 'Eléctricas', '#8df0c8')}${cell(d.empty, 'Huecos', '#e3dcff')}</div>${embed ? `${here ? `<p class="tip">${esc(phrase(playing))}</p>` : ''}<div class="two"><button class="btn go" data-a="unlock" ${d.total ? '' : 'disabled'}>${d.total ? 'Desbloquear' : 'Sin bicis'}</button><button class="btn w" data-a="info">Más datos</button></div></div>` : ''}<div class="row" ${embed ? 'hidden' : ''}><p>${here ? esc(phrase(playing)) : 'Si alguien coge una bici, lo verás aquí.'}</p></div></div>`;
+      h = `<div class="card"><button class="x" data-a="x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button><h2>${esc(d.name)}</h2><p class="ad">${same ? 'San Sebastián' : esc(d.addr)}${d.open ? '' : ' · Fuera de servicio'}</p><div class="nums">${cell(d.n, 'Normales', '#a8d0fa')}${cell(d.e, 'Eléctricas', '#9deb9f')}${cell(d.empty, 'Huecos', '#e3dcff')}</div>${embed ? `${here ? `<p class="tip">${esc(phrase(playing))}</p>` : ''}<div class="two"><button class="btn go" data-a="unlock" ${d.total ? '' : 'disabled'}>${d.total ? 'Desbloquear' : 'Sin bicis'}</button><button class="btn w" data-a="info">Más datos</button></div></div>` : ''}<div class="row" ${embed ? 'hidden' : ''}><p>${here ? esc(phrase(playing)) : 'Si alguien coge una bici, lo verás aquí.'}</p></div></div>`;
     } else {
       const s = list.reduce((a, x) => [a[0] + x.d.n, a[1] + x.d.e, a[2] + x.d.empty], [0, 0, 0]), pend = !playing && queue[0], last = moves[0];
       const nr = mePos && inCity() && [...list].filter(x => x.d.total).sort((a, b) => away(a) - away(b))[0], far = nr && away(nr);
       const msg = playing ? phrase(playing) : pend ? phrase(pend) : nr ? `La más cercana: ${nr.d.name}, a ${far < 950 ? Math.round(far / 10) * 10 + ' m' : (far / 1000).toFixed(1).replace('.', ',') + ' km'}` : last ? `${phrase(last)}, <span data-ago="${last.at}">${ago(last.at)}</span>` : list.length ? embed ? 'Esperando a que alguien coja una bici cerca de ti…' : 'Esperando a que alguien coja una bici…' : online === false ? 'No hay conexión. Lo intento otra vez enseguida.' : 'Cargando las bicis…';
-      h = `<div class="card"><div class="nums">${cell(list.length ? s[0] : '–', 'Normales', '#ffb3c1')}${cell(list.length ? s[1] : '–', 'Eléctricas', '#8df0c8')}${cell(list.length ? s[2] : '–', 'Huecos', '#e3dcff')}</div><div class="row"><p>${last && !playing && !pend && !nr ? msg : esc(msg)}</p>${pend ? '<button class="btn" data-a="see">Verlo</button>' : nr && !playing ? `<button class="btn" data-a="near" data-id="${nr.id}">Ir</button>` : ''}</div></div>`;
+      h = `<div class="card"><div class="nums">${cell(list.length ? s[0] : '–', 'Normales', '#a8d0fa')}${cell(list.length ? s[1] : '–', 'Eléctricas', '#9deb9f')}${cell(list.length ? s[2] : '–', 'Huecos', '#e3dcff')}</div><div class="row"><p>${last && !playing && !pend && !nr ? msg : esc(msg)}</p>${pend ? '<button class="btn" data-a="see">Verlo</button>' : nr && !playing ? `<button class="btn" data-a="near" data-id="${nr.id}">Ir</button>` : ''}</div></div>`;
     }
     if (embed && !sel) h += MENU;
     if (h !== dockKey) { dockKey = h; $('#dock').innerHTML = h; shift = sel ? .13 : .06; lens(); }
@@ -159,16 +166,17 @@ function boot() {
   function setDark(on, save) { document.documentElement.classList.toggle('dark', on); $('#bDark').setAttribute('aria-pressed', on); $('meta[name=theme-color]').content = on ? '#17113a' : '#7fe3f0'; if (save) store('oscuro', on ? '1' : '0'); host?.dark?.(on); }
   const pref = matchMedia('(prefers-color-scheme:dark)'), saved = store('oscuro'); setDark(saved ? saved === '1' : (host?.systemDark ? !!host.systemDark() : pref.matches));
   pref.addEventListener('change', e => { if (!store('oscuro')) setDark(e.matches); });
+  $('#bLow').setAttribute('aria-pressed', LOW); $('#bLow').onclick = () => { note(LOW ? 'Volviendo al modo completo…' : 'Activando bajos recursos…'); setTimeout(() => setLow(!LOW), 700); };
   $('#bDark').onclick = () => setDark(!document.documentElement.classList.contains('dark'), true);
   let tab = 's';
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function drawList() {
     const q = norm($('#q').value.trim()), L = $('#list'); $('#q').parentElement.style.display = '';
     if (tab === 'm') { L.innerHTML = moves.length ? moves.map(m => `<button class="it" data-id="${m.id}"><em style="--c:${m.type === 'take' ? '#ff8fa3' : '#8df0c8'}">${m.type === 'take' ? '−' : '+'}${m.count}</em><span>${esc(byId.get(m.id)?.d.name || '')}<small>${m.type === 'take' ? 'Cogida' : 'Devuelta'}${m.count > 1 ? 's' : ''} ${ago(m.at)}</small></span></button>`).join('') : '<p class="emp">Aún no se ha movido ninguna bici desde que abriste la app. Se comprueba cada pocos segundos.</p>'; return; }
-    const r = list.filter(s => !q || norm(s.d.name + ' ' + s.d.addr).includes(q)).sort((a, b) => a.d.name.localeCompare(b.d.name, 'es'));
-    L.innerHTML = r.map(s => `<button class="it" data-id="${s.id}"><em style="--c:${col(s.d.total)}">${s.d.total}</em><span>${esc(s.d.name)}<small>${s.d.e} ${s.d.e === 1 ? 'eléctrica' : 'eléctricas'}, ${s.d.empty} ${s.d.empty === 1 ? 'hueco' : 'huecos'}</small></span></button>`).join('') || '<p class="emp">Ninguna estación se llama así. Prueba con el nombre de la calle.</p>';
+    const r = list.filter(s => !q || norm(s.d.name + ' ' + s.d.addr).includes(q)).sort((a, b) => (kind === 't' ? 0 : val(b.d) - val(a.d)) || a.d.name.localeCompare(b.d.name, 'es'));
+    L.innerHTML = r.map(s => `<button class="it${s === sel ? ' on' : ''}" data-id="${s.id}"><em style="--c:${col(val(s.d))}">${val(s.d)}</em><span>${esc(s.d.name)}<small>${wide ? detail(s.d) : `${pl(s.d.e, 'eléctrica', 'eléctricas')}, ${pl(s.d.empty, 'hueco', 'huecos')}`}</small></span></button>`).join('') || '<p class="emp">Ninguna estación se llama así. Prueba con el nombre de la calle.</p>';
   }
-  const closeSheet = () => { $('#sheet').hidden = true; $('#q').blur(); $('#dock').style.visibility = ''; };
+  const closeSheet = () => { if (wide) return drawList(); $('#sheet').hidden = true; $('#q').blur(); $('#dock').style.visibility = ''; };
   $('#bList').onclick = () => { if (!embed) layer(); $('#sheet').hidden = false; $('#dock').style.visibility = 'hidden'; drawList(); }; $('#bClose').onclick = () => { closeSheet(); if (!sel) unlayer(); }; $('#q').oninput = () => { if (tab === 'm') setTab('s'); drawList(); };
   const setTab = t => { tab = t; document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === t)); }; $('#seg').onclick = e => { const b = e.target.closest('button'); if (b) { setTab(b.dataset.s); drawList(); } };
   $('#list').onclick = e => { const b = e.target.closest('[data-id]'); if (b && byId.has(b.dataset.id)) select(byId.get(b.dataset.id)); };
@@ -176,7 +184,15 @@ function boot() {
   $('#bFollow').setAttribute('aria-pressed', following); $('#bFollow').onclick = () => { following = !following; $('#bFollow').setAttribute('aria-pressed', following); if (following) lastTouch = -1e9; };
   // botón atrás de Android: primero cierra lo que esté abierto
   const layer = () => { if (!history.state?.l) history.pushState({ l: 1 }, ''); }, unlayer = () => { if (history.state?.l) history.back(); };
-  addEventListener('popstate', () => { if (!$('#sheet').hidden) closeSheet(); else if (sel) home(); });
+  // ordenador: panel fijo, filtro por tipo y atajos de teclado
+  const setKind = k => { kind = k; document.querySelectorAll('#kind button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); list.forEach(pin); if (tab === 'm') setTab('s'); drawList(); $('#list').scrollTop = 0; };
+  $('#kind').onclick = e => { const b = e.target.closest('button'); if (b) setKind(b.dataset.k); };
+  const setWide = () => { wide = !embed && wideQ.matches; document.documentElement.classList.toggle('wide', wide); $('#dock').style.visibility = ''; $('#sheet').hidden = !wide; if (wide) drawList(); else if (kind !== 't') { setKind('t'); } lens(); };
+  wideQ.addEventListener('change', setWide); setWide();
+  new ResizeObserver(() => document.documentElement.style.setProperty('--dock', $('#dock').offsetHeight + 'px')).observe($('#dock'));
+  for (const t of ['wheel', 'pointerdown', 'input']) $('#sheet').addEventListener(t, () => lastTouch = Math.max(lastTouch, performance.now()), { passive: true });
+  addEventListener('keydown', e => { if (!wide) return; const typing = document.activeElement === $('#q'); if (e.key === '/' && !typing) { e.preventDefault(); $('#q').focus(); } if (e.key === 'Escape') { if (typing && $('#q').value) { $('#q').value = ''; drawList(); } else { $('#q').blur(); if (sel) { home(); unlayer(); drawList(); } } } if (e.key === 'Enter' && typing) $('#list .it')?.click(); });
+  addEventListener('popstate', () => { if (!wide && !$('#sheet').hidden) closeSheet(); else if (sel) home(); });
   setInterval(() => { const l = $('#live'); l.classList.toggle('off', online === false); l.lastChild.textContent = online === null ? 'Conectando…' : online ? `En directo, ${ago(stamp)}` : stamp ? `Sin conexión, datos de ${ago(stamp)}` : 'Sin conexión'; document.querySelectorAll('[data-ago]').forEach(e => e.textContent = ago(+e.dataset.ago)); }, 1000);
 
   // --- tu posición: punto azul, círculo de 100 m y vista inicial
@@ -219,9 +235,16 @@ function boot() {
     for (const l of LB) l.on = !!l.xy && dist > l.lo && dist < l.hi && !hit(l.xy[0], l.xy[1], l.w, l.h, full) && (full.push([l.xy[0], l.xy[1], l.w, l.h]), true);
   }
   let step = 0; if (import.meta.env.DEV) window.__ = { me: setMe, rnd, cam, ctl, rack, onData, get list() { return list; }, select, flyTo, pose, run(sec) { const n = sec * 30 | 0; for (let i = 0; i < n; i++) { step = 1 / 30; body(0); } step = 0; } };
-  function loop(ms) { requestAnimationFrame(loop); body(ms); }
+  // bajos recursos: 30 imágenes por segundo mientras se usa y 12 en reposo
+  let drawn = 0, slow = 0, count = 0, since = 0;
+  function loop(ms) {
+    requestAnimationFrame(loop);
+    if (LOW) { const busy = fly || playing || rack.acts.length || pops.length || performance.now() - lastTouch < 2500; if (ms - drawn < (busy ? 31 : 80)) return; drawn = ms; }
+    else if (!chosen && slow < 3 && !document.hidden) { count++; if (!since) { since = ms; count = 0; } else if (ms - since > 4000) { slow = count / (ms - since) * 1000 < 22 ? slow + 1 : 0; since = ms; count = 0; if (slow === 3) note('¿Va lento? Prueba el botón de la batería'); } }
+    body(ms);
+  }
   function body(ms) {
-    if (!step) tm.update(ms); const dt = step || Math.min(.05, tm.getDelta()); time.value += dt; frame++;
+    if (!step) tm.update(ms); const dt = step || Math.min(LOW ? .1 : .05, tm.getDelta()); time.value += dt; frame++;
     if (fly) { const f = fly; f.t = Math.min(1, f.t + dt * 1000 / f.ms); const k = f.t * f.t * f.t * (f.t * (f.t * 6 - 15) + 10), a = f.a, b = f.b; put({ t: a.t.clone().lerp(b.t, k), d: Math.exp(Math.log(a.d) * (1 - k) + Math.log(b.d) * k + Math.sin(k * Math.PI) * f.arc * (a.d < 900 && b.d < 900 ? 1.6 : 0)), pol: a.pol + (b.pol - a.pol) * k, az: a.az + (b.az - a.az) * k }); if (f.t >= 1) { fly = null; f.res(true); } }
     else {
       if (follow?.a.at) { const g = follow.a.at.clone(); g.y += 2; const d = g.sub(ctl.target).multiplyScalar(1 - Math.exp(-dt * 2.2)); ctl.target.add(d); cam.position.add(d); const c = 1 - Math.exp(-dt * 6); focus.value.x += (follow.a.at.x - focus.value.x) * c; focus.value.y += (follow.a.at.z - focus.value.y) * c; }
